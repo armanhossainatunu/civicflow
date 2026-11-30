@@ -15,6 +15,28 @@ CivicFlow is a REST API for civic complaint management. Citizens can submit and 
 
 The server connects to PostgreSQL, Redis, and SMTP before listening. On startup it also creates the configured admin, manager, and technician users if they do not already exist.
 
+## Project Structure
+
+```text
+src/
+  server.ts                 # Connects infrastructure, seeds staff, starts API
+  app.ts                    # Express app, middleware, and route registration
+  app/
+    config/                 # Environment configuration
+    lib/                    # Prisma, Redis, email, payments, media, LLM clients
+    middleware/             # Authentication, validation, and error handling
+    module/                 # Feature modules (routes, controllers, services)
+    scripts/                # Standalone scripts, including OpenRouter smoke test
+    templates/              # Email templates
+    utils/                  # Shared helpers and seed utilities
+  generated/prisma/         # Generated Prisma Client (do not edit directly)
+prisma/
+  schema/                   # Split Prisma data-model files
+  migrations/               # Database migrations
+```
+
+Feature modules are organized by domain: authentication, users, categories, complaints, complaint assignments, feedback, and payments.
+
 ## Requirements
 
 - Node.js 20 or newer
@@ -79,7 +101,8 @@ The default server URL is `http://localhost:5000`.
 Basic health routes:
 
 - `GET /` returns the CivicFlow welcome response.
-- `GET /test` checks the bKash integration and should only be used when the bKash configuration is available.
+
+The bKash `/test` handler is currently commented out and is not registered.
 
 ## Environment Variables
 
@@ -95,8 +118,10 @@ The complete list is available in `.env.example`. The main groups are:
 | Email        | `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_SENDER`                                                 |
 | Media        | `ClOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`                       |
 | Integrations | `GOOGLE_CLIENT_ID` and the `BKASH_*` variables                                               |
+| OpenRouter   | `OPENROUTER_API_KEY`, `OPENROUTER_CHAT_MODEL`, `OPENROUTER_FALLBACK_CHAT_MODEL`, `OPENROUTER_EMBED_MODEL` |
 
 `BKASH_CALLBACK_URL` is optional. If it is not set, the API derives it from `BACKEND_URL`.
+The config also accepts the older `OPENROUTE_*` variable names for compatibility. OpenRouter credentials and model names are only needed for the LLM smoke test and LLM utilities.
 
 ## Authentication
 
@@ -193,6 +218,18 @@ Feedback list queries support `page`, `limit`, `rating`, `search`, `sortBy`, and
 | `GET`  | `/`                                    | Admin, manager |
 | `GET`  | `/bkash/callback`                      | bKash callback |
 
+## OpenRouter Chat and Embeddings
+
+`src/app/lib/llm.ts` exports an OpenRouter-backed chat model and LangChain-compatible embedding model. The chat client is configured with a primary and fallback model; embeddings are requested from OpenRouter's embeddings endpoint.
+
+These are currently utilities rather than registered HTTP API routes. To verify the configured key and models with a live OpenRouter request, run:
+
+```bash
+npm run test:openrouter
+```
+
+The check requests an embedding and a chat completion, so it requires a valid OpenRouter API key and models enabled for that account.
+
 ## Request Examples
 
 Register a citizen:
@@ -232,20 +269,22 @@ Create a complaint assignment:
 
 ## Available Scripts
 
-| Command                | Purpose                                         |
-| ---------------------- | ----------------------------------------------- |
-| `npm run dev`          | Start the development server with watch mode    |
-| `npm run build`        | Bundle the server into `dist`                   |
-| `npm start`            | Run the production bundle                       |
-| `npm run format:check` | Check formatting for `src`                      |
-| `npm run format:fix`   | Fix formatting for `src`                        |
-| `npm run lint:check`   | Run Biome lint checks                           |
-| `npm run lint:fix`     | Fix Biome lint issues                           |
-| `npm test`             | Currently exits with `Error: no test specified` |
+| Command                  | Purpose                                               |
+| ------------------------ | ----------------------------------------------------- |
+| `npm run dev`            | Start the development server with watch mode         |
+| `npm run build`          | Bundle the server into `dist`                         |
+| `npm start`              | Run the production bundle                            |
+| `npm run seed`           | Upsert sample categories and complaints into the DB   |
+| `npm run test:openrouter`| Make live OpenRouter embedding and chat requests     |
+| `npm run format:check`   | Check formatting for `src`                            |
+| `npm run format:fix`     | Fix formatting for `src`                              |
+| `npm run lint:check`     | Run Biome lint checks                                 |
+| `npm run lint:fix`       | Fix Biome lint issues                                 |
+| `npm test`               | Placeholder; exits with `Error: no test specified`   |
 
 ## Current Notes
 
-- There is no automated test suite configured yet.
+- There is no automated unit-test suite configured yet; `test:openrouter` is a live integration smoke test.
 - The application startup is dependent on external PostgreSQL, Redis, SMTP, and integration configuration.
 - Access tokens are supported through both cookies and the `Authorization` header.
 - The repository includes database models for attachments and work updates, but the currently registered Express routes do not expose standalone endpoints for those models.
