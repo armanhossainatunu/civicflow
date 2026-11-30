@@ -18,24 +18,58 @@ The server connects to PostgreSQL, Redis, and SMTP before listening. On startup 
 ## Project Structure
 
 ```text
-src/
-  server.ts                 # Connects infrastructure, seeds staff, starts API
-  app.ts                    # Express app, middleware, and route registration
-  app/
-    config/                 # Environment configuration
-    lib/                    # Prisma, Redis, email, payments, media, LLM clients
-    middleware/             # Authentication, validation, and error handling
-    module/                 # Feature modules (routes, controllers, services)
-    scripts/                # Standalone scripts, including OpenRouter smoke test
-    templates/              # Email templates
-    utils/                  # Shared helpers and seed utilities
-  generated/prisma/         # Generated Prisma Client (do not edit directly)
-prisma/
-  schema/                   # Split Prisma data-model files
-  migrations/               # Database migrations
+.
+├── prisma.config.ts
+├── package.json
+├── .env.example
+├── civicflow.postman_collection.json
+├── prisma/
+│   ├── schema/                    # Split Prisma models and enums
+│   └── migrations/                # Database migration history
+└── src/
+    ├── app.ts                     # Express middleware and route registration
+    ├── server.ts                  # Connects services, seeds staff, starts API
+    ├── generated/
+    │   └── prisma/                # Generated Prisma Client; do not edit
+    └── app/
+        ├── config/
+        │   └── index.ts           # Environment configuration
+        ├── lib/
+        │   ├── bkash.ts
+        │   ├── cloudinary.ts
+        │   ├── googleAuth.ts
+        │   ├── llm.ts
+        │   ├── multer.ts
+        │   ├── Nodemailer.ts
+        │   ├── prisma.ts
+        │   └── redis.ts
+        ├── middleware/
+        │   ├── checkAuth.ts
+        │   ├── globalErrorHandler.ts
+        │   ├── notFound.ts
+        │   └── validateRequest.ts
+        ├── module/
+        │   ├── auth/
+        │   ├── category/
+        │   ├── complaint/
+        │   ├── complaintAssignment/
+        │   ├── feedback/
+        │   ├── payment/
+        │   └── user/               # Feature routes, controllers, services
+        ├── scripts/
+        │   ├── prompts.ts
+        │   └── testOpenRouter.ts
+        ├── templates/              # Email templates
+        └── utils/
+            ├── AppError.ts
+            ├── catchAsync.ts
+            ├── complaintsSeed.ts
+            ├── jwt.ts
+            ├── seed.ts
+            └── sendResponse.ts
 ```
 
-Feature modules are organized by domain: authentication, users, categories, complaints, complaint assignments, feedback, and payments.
+Each feature module contains its own route, controller, and service; most also include validation schemas and interfaces. Prisma models are split into files under `prisma/schema/`.
 
 ## Requirements
 
