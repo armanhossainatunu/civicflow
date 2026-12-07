@@ -15,7 +15,7 @@ CivicFlow is a REST API for civic complaint management. Citizens can submit and 
 
 The server connects to PostgreSQL, Redis, and SMTP before listening. On startup it also creates the configured admin, manager, and technician users if they do not already exist.
 
-## Project Structure
+##  
 
 ```text
 .
