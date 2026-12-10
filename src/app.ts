@@ -21,6 +21,7 @@ import { ComplaintAssignmentRoutes } from "./app/module/complaintAssignment/comp
 import { paymentRouter } from "./app/module/payment/payment.route";
 import { UserRoutes } from "./app/module/user/user.route";
 import { feedbackRoutes } from "./app/module/feedback/feedback.route";
+import { chatRouter } from "./app/module/chat/chat.route";
 
 const app: Application = express();
 app.use(
@@ -41,6 +42,7 @@ app.use("/api/v1/categories", CategoryRoutes);
 app.use("/api/v1/complaint-assignments", ComplaintAssignmentRoutes);
 app.use("/api/v1/payments", paymentRouter);
 app.use("/api/v1/feedbacks", feedbackRoutes);
+app.use("/api/v1/chat", chatRouter);
 
 // app.get("/test", async (req: Request, res: Response, next: NextFunction) => {
 // 	try {

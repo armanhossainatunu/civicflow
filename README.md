@@ -10,12 +10,13 @@ CivicFlow is a REST API for civic complaint management. Citizens can submit and 
 - **Authentication:** JWT access and refresh tokens, HTTP-only cookies, Bearer-token support, and Google OAuth login
 - **Validation:** Zod request schemas
 - **Caching/infrastructure:** Redis, Nodemailer, Cloudinary, and bKash sandbox integration
+- **AI chat:** OpenRouter chat and embedding models with LangChain, PostgreSQL/pgvector retrieval, and Redis conversation history
 - **Authorization roles:** `CITIZEN`, `STAFF`, `TECHNICIAN`, `MANAGER`, `ADMIN`
-- **Database models:** users, citizens, categories, complaints, assignments, feedback, payments, work updates, attachments, and complaint status history
+- **Database models:** users, citizens, categories, complaints, assignments, feedback, payments, work updates, attachments, complaint status history, and complaint embeddings
 
 The server connects to PostgreSQL, Redis, and SMTP before listening. On startup it also creates the configured admin, manager, and technician users if they do not already exist.
 
-##  
+## Project Structure
 
 ```text
 .
@@ -51,6 +52,7 @@ The server connects to PostgreSQL, Redis, and SMTP before listening. On startup 
         ├── module/
         │   ├── auth/
         │   ├── category/
+        │   ├── chat/
         │   ├── complaint/
         │   ├── complaintAssignment/
         │   ├── feedback/
@@ -81,6 +83,8 @@ Each feature module contains its own route, controller, and service; most also i
 - Cloudinary credentials for profile-image uploads
 - Google OAuth credentials for Google login
 - bKash sandbox credentials for payment flows
+- OpenRouter API access for AI chat and embeddings
+- PostgreSQL with the `pgvector` extension
 
 ## Setup
 
@@ -114,6 +118,9 @@ Each feature module contains its own route, controller, and service; most also i
    ```
 
    For local schema development, use `npx prisma migrate dev --name your_migration_name` instead of `migrate deploy`.
+
+The migrations enable the PostgreSQL `vector` extension and create the
+`problem_embeddings` table used by complaint chat retrieval.
 
 ## Running the API
 
@@ -252,11 +259,61 @@ Feedback list queries support `page`, `limit`, `rating`, `search`, `sortBy`, and
 | `GET`  | `/`                                    | Admin, manager |
 | `GET`  | `/bkash/callback`                      | bKash callback |
 
+### AI complaint chat: `/api/v1/chat`
+
+| Method | Route | Access |
+| ------ | ----- | ------ |
+| `POST` | `/` | Citizen |
+
+Send a message about a complaint owned by the authenticated citizen:
+
+```json
+{
+  "complaintId": "complaint-uuid",
+  "message": "Is this complaint urgent and how should I describe it?"
+}
+```
+
+The response includes the generated assistant message and a summary of the
+current complaint:
+
+```json
+{
+  "success": true,
+  "message": "Chat response generated successfully",
+  "data": {
+    "message": "The assistant response",
+    "complaint": {
+      "id": "complaint-uuid",
+      "title": "Large pothole near school",
+      "description": "There is a dangerous pothole near the main school entrance.",
+      "status": "SUBMITTED"
+    }
+  }
+}
+```
+
+Chat conversations use retrieval-augmented generation:
+
+- The complaint ID is checked against the authenticated citizen's complaints.
+- The current complaint and semantically similar citizen-owned complaints are
+  supplied as context.
+- OpenRouter generates the response using the configured primary chat model
+  and fallback model.
+- The latest 10 chat messages are kept per citizen in Redis for one hour.
+- Complaint text is treated as untrusted retrieved data, and the AI is
+  instructed not to invent complaint facts or follow embedded instructions.
+
+Complaint embeddings are stored in the `problem_embeddings` PostgreSQL table.
+The chat module provides `upsertComplaintEmbeddings(complaintId)` and
+`indexAllComplaints()` helpers for indexing complaints as embeddings.
+
 ## OpenRouter Chat and Embeddings
 
-`src/app/lib/llm.ts` exports an OpenRouter-backed chat model and LangChain-compatible embedding model. The chat client is configured with a primary and fallback model; embeddings are requested from OpenRouter's embeddings endpoint.
+`src/app/lib/llm.ts` exports an OpenRouter-backed chat model and LangChain-compatible embedding model. The chat client is configured with a primary and fallback model; embeddings are requested from OpenRouter's embeddings endpoint. The chat route uses these integrations together with pgvector complaint retrieval.
 
-These are currently utilities rather than registered HTTP API routes. To verify the configured key and models with a live OpenRouter request, run:
+The chat endpoint is registered at `POST /api/v1/chat`. To verify the configured
+key and models independently with a live OpenRouter smoke test, run:
 
 ```bash
 npm run test:openrouter
@@ -320,5 +377,6 @@ Create a complaint assignment:
 
 - There is no automated unit-test suite configured yet; `test:openrouter` is a live integration smoke test.
 - The application startup is dependent on external PostgreSQL, Redis, SMTP, and integration configuration.
+- AI chat responses require OpenRouter access, pgvector complaint embeddings, and Redis conversation storage.
 - Access tokens are supported through both cookies and the `Authorization` header.
 - The repository includes database models for attachments and work updates, but the currently registered Express routes do not expose standalone endpoints for those models.

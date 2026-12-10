@@ -151,3 +151,90 @@ export const seedTechnician = async () => {
 		// });
 	}
 };
+
+export const seedChatTestComplaints = async (citizenEmail: string) => {
+	if (process.env.NODE_ENV === "production") {
+		throw new Error("Chat test data cannot be seeded in production");
+	}
+
+	const normalizedEmail = citizenEmail.trim().toLowerCase();
+	if (!normalizedEmail) {
+		throw new Error("A test citizen email is required");
+	}
+
+	const citizen = await prisma.user.findUnique({
+		where: { email: normalizedEmail },
+	});
+
+	if (
+		!citizen ||
+		citizen.role !== Role.CITIZEN ||
+		citizen.status !== "ACTIVE" ||
+		citizen.isDeleted
+	) {
+		throw new Error(
+			"An active, non-deleted citizen account with that email is required",
+		);
+	}
+
+	const category = await prisma.category.upsert({
+		where: { name: "Road & Transport" },
+		update: {
+			department: "Roads and Highways",
+			isActive: true,
+			paymentRequired: false,
+			paymentAmount: null,
+		},
+		create: {
+			name: "Road & Transport",
+			description: "Road and transportation infrastructure issues",
+			department: "Roads and Highways",
+		},
+	});
+
+	const complaints = [
+		{
+			trackingId: "CF-CHAT-TEST-001",
+			title: "Chat test: pothole near the school",
+			description:
+				"A deep pothole near the school entrance is making the road unsafe.",
+			location: "Mirpur 10, Dhaka",
+			status: "IN_PROGRESS" as const,
+		},
+		{
+			trackingId: "CF-CHAT-TEST-002",
+			title: "Chat test: damaged road surface",
+			description:
+				"The road surface is damaged near the school and needs inspection.",
+			location: "Mirpur 10, Dhaka",
+			status: "SUBMITTED" as const,
+		},
+	];
+
+	const seededComplaints: string[] = [];
+	for (const complaint of complaints) {
+		const seededComplaint = await prisma.complaint.upsert({
+			where: { trackingId: complaint.trackingId },
+			update: {
+				title: complaint.title,
+				description: complaint.description,
+				location: complaint.location,
+				status: complaint.status,
+				citizenId: citizen.id,
+				categoryId: category.id,
+				categoryName: category.name,
+				department: category.department,
+			},
+			create: {
+				...complaint,
+				citizenId: citizen.id,
+				categoryId: category.id,
+				categoryName: category.name,
+				department: category.department,
+			},
+		});
+		seededComplaints.push(`${complaint.trackingId}: ${seededComplaint.id}`);
+	}
+
+	console.log(`Chat test complaints seeded:\n${seededComplaints.join("\n")}`);
+};

@@ -1,4 +1,5 @@
 import { prisma } from "../lib/prisma";
+import { seedChatTestComplaints } from "./seed";
 
 const categories = [
   { name: "Road & Transport", department: "Roads and Highways" },
@@ -206,6 +207,11 @@ async function seed() {
   }
 
   console.log("20 complaints seeded successfully!");
+
+  const chatTestCitizenEmail = process.env.CHAT_TEST_CITIZEN_EMAIL;
+  if (chatTestCitizenEmail) {
+    await seedChatTestComplaints(chatTestCitizenEmail);
+  }
 }
 
 seed()
